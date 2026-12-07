@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+python3 -B -m unittest discover -s tests -t .
+python3 -B - <<'PY'
+import subprocess
+import sys
+
+cases = {
+    'clean-entry': (0, 'verdict clean\n'),
+    'closing-mismatch': (1, 'line 5 closing-mismatch stated C 90,00 computed C 100,00 difference -10,00\nverdict findings 1\n'),
+    'opening-gap': (1, 'line 10 opening-gap stated C 80,00 EUR previous C 100,00 EUR\nverdict findings 1\n'),
+    'trailing-86': (1, 'line 6 trailing-86\nverdict findings 1\n'),
+    'amount-form': (1, 'line 4 amount-form\nverdict findings 1\n'),
+    'statement-number': (1, 'line 9 statement-number\nverdict findings 1\n'),
+    'date-order': (1, 'line 5 date-order\nverdict findings 1\n'),
+    'orphan-86': (1, 'line 5 orphan-86\nverdict findings 1\n'),
+}
+for name, expected in cases.items():
+    result = subprocess.run([sys.executable, '-B', '-m', 'mt940_balance_check', 'samples/' + name + '.mt940'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if (result.returncode, result.stdout.decode(), result.stderr) != (expected[0], expected[1], b''):
+        raise SystemExit('Sample failed: ' + name)
+PY
+if [ -n "$(find . \( -name __pycache__ -o -type l \) -print -quit)" ]; then
+    exit 1
+fi
